@@ -1,0 +1,36 @@
+{
+  "name": "siga-mcp",
+  "version": "0.1.0",
+  "description": "MCP Server para o SIGA do Centro Paula Souza / Fatec",
+  "type": "module",
+  "main": "src/infrastructure/server.js",
+  "bin": {
+    "siga-mcp": "src/infrastructure/server.js"
+  },
+  "scripts": {
+    "start": "node src/infrastructure/server.js",
+    "dev": "node --watch src/infrastructure/server.js",
+    "test": "node --experimental-vm-modules node_modules/.bin/jest",
+    "test:watch": "node --experimental-vm-modules node_modules/.bin/jest --watch",
+    "test:coverage": "node --experimental-vm-modules node_modules/.bin/jest --coverage",
+    "test:client": "node test-client.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.10.2",
+    "cheerio": "^1.0.0",
+    "puppeteer": "^22.0.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  },
+  "jest": {
+    "extensionsToTreatAsEsm": [".js"],
+    "transform": {},
+    "testEnvironment": "node",
+    "testMatch": ["**/tests/**/*.test.js"],
+    "moduleNameMapper": {
+      "^(\\.{1,2}/.*)\\.js$": "$1"
+    }
+  }
+}
