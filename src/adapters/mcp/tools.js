@@ -52,7 +52,6 @@ export function registerTools(server, { sigaGateway, sessionRepository }) {
     {},
     async () => {
       const useCase = new GetFaltasUseCase(sigaGateway, sessionRepository)
-      console.log("oi")
       const faltas = await useCase.execute()
 
       const resultado = faltas.map((f) => ({

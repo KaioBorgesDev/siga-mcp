@@ -6,6 +6,45 @@ const LOGIN_URL = `${SIGA_BASE}/applogin.aspx`
 const APP_URL = `${SIGA_BASE}/app.aspx`
 const SESSION_COOKIE = 'ASP.NET_SessionId'
 
+export function extractAuthTokenFromGxStateValue(gxStateValue) {
+  try {
+    const gxState = JSON.parse(gxStateValue)
+    const token = gxState?.GX_AUTH_APP
+
+    return typeof token === 'string' && token ? token : null
+  } catch {
+    return null
+  }
+}
+
+function extractHtmlFromGeneXusResponse(json) {
+  if (typeof json?.parms?.[1] === 'string' && json.parms[1].trim()) {
+    return json.parms[1]
+  }
+
+  if (typeof json?.gxComponents?.gxHTMLWrpW0012 === 'string' && json.gxComponents.gxHTMLWrpW0012.trim()) {
+    return json.gxComponents.gxHTMLWrpW0012
+  }
+
+  if (typeof json?.gxHiddens?.W0012vCARDS === 'string' && json.gxHiddens.W0012vCARDS.trim()) {
+    return json.gxHiddens.W0012vCARDS
+  }
+
+  if (Array.isArray(json?.gxProps)) {
+    for (const prop of json.gxProps) {
+      if (typeof prop?.W0012GRID?.Caption === 'string' && prop.W0012GRID.Caption.trim()) {
+        return prop.W0012GRID.Caption
+      }
+
+      if (typeof prop?.GRID?.Caption === 'string' && prop.GRID.Caption.trim()) {
+        return prop.GRID.Caption
+      }
+    }
+  }
+
+  return null
+}
+
 /**
  * Implementação concreta de ISigaGateway usando Puppeteer.
  * Responsabilidade: interagir com o browser — nada mais.
@@ -13,7 +52,7 @@ const SESSION_COOKIE = 'ASP.NET_SessionId'
 export class PuppeteerSigaGateway extends ISigaGateway {
   /**
    * Abre o browser para o usuário logar manualmente via SSO do CPS.
-   * Detecta o cookie de sessão e o x-gxauth-token após o login e retorna.
+  * Detecta o cookie de sessão e o token GX_AUTH_APP após o login e retorna.
    * @returns {Promise<{cookie: string, token: string}>} cookie e token obrigatórios
    */
   async authenticate() {
@@ -24,17 +63,6 @@ export class PuppeteerSigaGateway extends ISigaGateway {
     })
 
     const page = await browser.newPage()
-
-    let capturedToken = null
-
-    // Captura o x-gxauth-token durante o login
-    page.on('request', (request) => {
-      const headers = request.headers()
-      if (headers['x-gxauth-token']) {
-        capturedToken = headers['x-gxauth-token']
-        process.stderr.write(`[SIGA MCP] x-gxauth-token capturado: ${capturedToken.substring(0, 30)}...\n`)
-      }
-    })
 
     process.stderr.write(
       '[SIGA MCP] Browser aberto. Faça o login no SIGA. Aguardando...\n'
@@ -49,6 +77,11 @@ export class PuppeteerSigaGateway extends ISigaGateway {
       APP_URL
     )
 
+    await page.waitForSelector('input[name="GXState"]', { timeout: 60 * 1000 })
+
+    const gxStateValue = await page.$eval('input[name="GXState"]', (input) => input.value)
+    const capturedToken = extractAuthTokenFromGxStateValue(gxStateValue)
+
     const cookies = await page.cookies()
     const sessionCookie = cookies.find((c) => c.name === SESSION_COOKIE)
 
@@ -62,7 +95,7 @@ export class PuppeteerSigaGateway extends ISigaGateway {
 
     if (!capturedToken) {
       throw new Error(
-        'x-gxauth-token não foi capturado durante o login. Tente novamente.'
+        'GX_AUTH_APP não foi capturado durante o login. Tente novamente.'
       )
     }
 
@@ -111,6 +144,7 @@ export class PuppeteerSigaGateway extends ISigaGateway {
 
     const response = await fetch(APP_URL, {
       method: 'POST',
+      keepalive: true,
       headers: {
         'gxajaxrequest': '1',
         'x-gxauth-token': token,
@@ -128,8 +162,9 @@ export class PuppeteerSigaGateway extends ISigaGateway {
 
     try {
       const json = JSON.parse(rawText)
-      if (json?.parms?.[1]) {
-        return json.parms[1]
+      const extractedHtml = extractHtmlFromGeneXusResponse(json)
+      if (extractedHtml) {
+        return extractedHtml
       }
 
       return rawText

@@ -6,12 +6,13 @@
       "request": "launch",
       "name": "Debug MCP Server",
       "program": "${workspaceFolder}/src/infrastructure/server.js",
+      "runtimeArgs": ["--experimental-vm-modules"],
       "console": "integratedTerminal",
-      "skipFiles": [
-        "<node_internals>/**"
-      ],
+      "skipFiles": ["<node_internals>/**"],
       "outputCapture": "std",
-      "stopOnEntry": true
+      "restart": true,
+      "stopOnEntry": true,
+      "internalConsoleOptions": "neverOpen"
     },
     {
       "type": "node",
@@ -19,9 +20,7 @@
       "name": "Debug with Test Client",
       "program": "${workspaceFolder}/test-client.js",
       "console": "integratedTerminal",
-      "skipFiles": [
-        "<node_internals>/**"
-      ],
+      "skipFiles": ["<node_internals>/**"],
       "outputCapture": "std"
     }
   ]

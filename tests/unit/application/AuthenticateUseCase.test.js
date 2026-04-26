@@ -1,10 +1,15 @@
 import { AuthenticateUseCase } from '../../../src/application/AuthenticateUseCase.js'
+import { extractAuthTokenFromGxStateValue } from '../../../src/adapters/gateways/PuppeteerSigaGateway.js'
 
 describe('AuthenticateUseCase', () => {
   const mockCookie = 'ASP.NET_SessionId=test_abc123'
+  const mockToken = 'eyJhbGciOiJIUzUxMiIsInR5cCI6IkpXVCJ9.test-token'
 
   const makeSigaGateway = (cookie = mockCookie) => ({
-    authenticate: jest.fn().mockResolvedValue(cookie),
+    authenticate: jest.fn().mockResolvedValue({
+      cookie,
+      token: mockToken,
+    }),
     checkSession: jest.fn(),
     fetchSecao: jest.fn(),
   })
@@ -27,6 +32,7 @@ describe('AuthenticateUseCase', () => {
 
     const savedSession = repo.save.mock.calls[0][0]
     expect(savedSession.cookie).toBe(mockCookie)
+    expect(savedSession.token).toBe(mockToken)
     expect(result.success).toBe(true)
   })
 
@@ -39,5 +45,14 @@ describe('AuthenticateUseCase', () => {
 
     await expect(useCase.execute()).rejects.toThrow('Timeout de login')
     expect(repo.save).not.toHaveBeenCalled()
+  })
+
+  test('extrai o token correto do redirect apploginok.aspx', () => {
+    const token = mockToken
+    const gxStateValue = JSON.stringify({ GX_AUTH_APP: token })
+
+    const extractedToken = extractAuthTokenFromGxStateValue(gxStateValue)
+
+    expect(extractedToken).toBe(token)
   })
 })
