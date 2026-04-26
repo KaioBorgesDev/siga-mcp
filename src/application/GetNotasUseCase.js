@@ -17,7 +17,7 @@ export class GetNotasUseCase extends AuthenticatedUseCase {
 
   async execute() {
     const session = await this.requireValidSession()
-    const html = await this.sigaGateway.fetchSecao(session.cookie, 'MEUCURSO:NOTAS')
+    const html = await this.sigaGateway.fetchSecao(session.cookie, 'MEUCURSO:NOTAS', session.token)
     return NotasParser.parse(html)
   }
 }

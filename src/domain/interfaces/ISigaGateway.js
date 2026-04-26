@@ -25,9 +25,10 @@ export class ISigaGateway {
    * Retorna o HTML da seção solicitada.
    * @param {string} cookie
    * @param {string} secao  ex: 'MEUCURSO:FALTAS'
+   * @param {string} token  x-gxauth-token (obrigatório)
    * @returns {Promise<string>} HTML da resposta
    */
-  async fetchSecao(cookie, secao) {
+  async fetchSecao(cookie, secao, token) {
     throw new Error('ISigaGateway.fetchSecao() não implementado')
   }
 }

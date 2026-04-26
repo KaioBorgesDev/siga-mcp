@@ -18,7 +18,7 @@ export class GetAulasUseCase extends AuthenticatedUseCase {
   /** @param {{ disciplina?: string }} params */
   async execute({ disciplina } = {}) {
     const session = await this.requireValidSession()
-    const html = await this.sigaGateway.fetchSecao(session.cookie, 'MEUCURSO:DISCIPLINAS')
+    const html = await this.sigaGateway.fetchSecao(session.cookie, 'MEUCURSO:DISCIPLINAS', session.token)
     const aulas = AulasParser.parse(html)
 
     if (disciplina) {

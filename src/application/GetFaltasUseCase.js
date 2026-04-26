@@ -17,7 +17,7 @@ export class GetFaltasUseCase extends AuthenticatedUseCase {
 
   async execute() {
     const session = await this.requireValidSession()
-    const html = await this.sigaGateway.fetchSecao(session.cookie, 'MEUCURSO:FALTAS')
+    const html = await this.sigaGateway.fetchSecao(session.cookie, 'MEUCURSO:FALTAS', session.token)
     const faltas = FaltasParser.parse(html)
     return faltas
   }

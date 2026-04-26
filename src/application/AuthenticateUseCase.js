@@ -19,15 +19,20 @@ export class AuthenticateUseCase {
   }
 
   async execute() {
-    const cookie = await this.sigaGateway.authenticate()
+    const { cookie, token } = await this.sigaGateway.authenticate()
+
+    if (!token) {
+      throw new Error('Token não foi capturado durante o login. Tente novamente.')
+    }
 
     const session = new Session({
       cookie,
+      token,
       capturedAt: Date.now(),
     })
 
     await this.sessionRepository.save(session)
 
-    return { success: true, message: 'Autenticado com sucesso. Sessão salva.' }
+    return { success: true, message: 'Autenticado com sucesso. Sessão salva.', token: 'capturado' }
   }
 }

@@ -13,8 +13,8 @@ const SESSION_COOKIE = 'ASP.NET_SessionId'
 export class PuppeteerSigaGateway extends ISigaGateway {
   /**
    * Abre o browser para o usuário logar manualmente via SSO do CPS.
-   * Detecta o cookie de sessão após o login e retorna.
-   * @returns {Promise<string>} valor do cookie ASP.NET_SessionId
+   * Detecta o cookie de sessão e o x-gxauth-token após o login e retorna.
+   * @returns {Promise<{cookie: string, token: string}>} cookie e token obrigatórios
    */
   async authenticate() {
     const browser = await puppeteer.launch({
@@ -24,6 +24,17 @@ export class PuppeteerSigaGateway extends ISigaGateway {
     })
 
     const page = await browser.newPage()
+
+    let capturedToken = null
+
+    // Captura o x-gxauth-token durante o login
+    page.on('request', (request) => {
+      const headers = request.headers()
+      if (headers['x-gxauth-token']) {
+        capturedToken = headers['x-gxauth-token']
+        process.stderr.write(`[SIGA MCP] x-gxauth-token capturado: ${capturedToken.substring(0, 30)}...\n`)
+      }
+    })
 
     process.stderr.write(
       '[SIGA MCP] Browser aberto. Faça o login no SIGA. Aguardando...\n'
@@ -49,8 +60,19 @@ export class PuppeteerSigaGateway extends ISigaGateway {
       )
     }
 
-    process.stderr.write('[SIGA MCP] Login detectado. Cookie de sessão capturado.\n')
-    return `${SESSION_COOKIE}=${sessionCookie.value}`
+    if (!capturedToken) {
+      throw new Error(
+        'x-gxauth-token não foi capturado durante o login. Tente novamente.'
+      )
+    }
+
+    const cookieHeader = cookies.map(({ name, value }) => `${name}=${value}`).join('; ')
+
+    process.stderr.write('[SIGA MCP] Login detectado. Cookie e token capturados.\n')
+    return {
+      cookie: cookieHeader,
+      token: capturedToken,
+    }
   }
 
   /**
@@ -74,69 +96,45 @@ export class PuppeteerSigaGateway extends ISigaGateway {
   }
 
   /**
-   * Navega até a seção do SIGA e retorna o HTML resultante.
-   * Usa uma página Puppeteer em modo headless para lidar com o protocolo GeneXus.
+   * Faz a mesma chamada POST que funciona no Postman.
    *
    * @param {string} cookie
    * @param {string} secao  ex: 'MEUCURSO:FALTAS'
    * @returns {Promise<string>} HTML da seção
    */
-  async fetchSecao(cookie, secao) {
-    const browser = await puppeteer.launch({ headless: true })
-    const page = await browser.newPage()
-    // Injeta o cookie de sessão antes de navegar
-    await page.setCookie({
-      name: SESSION_COOKIE,
-      value: cookie.replace(`${SESSION_COOKIE}=`, ''),
-      domain: 'siga.cps.sp.gov.br',
+  async fetchSecao(cookie, secao, token) {
+    const body = JSON.stringify({
+      MPage: false,
+      parms: [secao],
+      events: ['BOOTSTRAPCLICK1.CLICK'],
     })
 
-    // Intercepta a resposta AJAX do GeneXus que contém o HTML da seção
-    let htmlResposta = null
-
-    page.on('response', async (response) => {
-      const url = response.url()
-      if (url.includes('app.aspx') && response.request().method() === 'POST') {
-        try {
-          const json = await response.json()
-          if (json?.parms?.[1]) {
-            htmlResposta = json.parms[1]
-          }
-        } catch {
-          // Resposta não é JSON — ignora
-        }
-      }
+    const response = await fetch(APP_URL, {
+      method: 'POST',
+      headers: {
+        'gxajaxrequest': '1',
+        'x-gxauth-token': token,
+        'Cookie': cookie,
+        'Content-Type': 'application/json',
+      },
+      body,
     })
 
-    await page.goto(APP_URL, { waitUntil: 'networkidle2' })
+    const rawText = await response.text()
 
-    // Verifica se foi redirecionado para login
-    if (page.url().includes('applogin')) {
-      await browser.close()
-      throw new Error('Sessão inválida ou expirada. Execute "authenticate" novamente.')
+    if (!response.ok) {
+      throw new Error(`Falha ao buscar seção "${secao}". Status ${response.status}. Resposta: ${rawText}`)
     }
 
-    // Dispara a navegação para a seção desejada via JS (como o frontend faz)
-    await page.evaluate((secaoTarget) => {
-      // O GeneXus usa este padrão para navegar entre seções
-      const gx = window.gx
-      if (gx) {
-        gx.getObj('', false)
-          .getUserControl('BOOTSTRAPCLICK1Container')
-          .bootstrapclick(secaoTarget)
+    try {
+      const json = JSON.parse(rawText)
+      if (json?.parms?.[1]) {
+        return json.parms[1]
       }
-    }, secao)
 
-    // Aguarda a resposta AJAX ser interceptada
-    await page.waitForFunction(() => true, { timeout: 10_000 }).catch(() => {})
-    await new Promise((r) => setTimeout(r, 3000)) // Buffer para a resposta chegar
-
-    await browser.close()
-
-    if (!htmlResposta) {
-      throw new Error(`Não foi possível obter dados da seção "${secao}".`)
+      return rawText
+    } catch {
+      return rawText
     }
-
-    return htmlResposta
   }
 }
