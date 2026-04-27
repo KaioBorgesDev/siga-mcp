@@ -62,6 +62,7 @@ console.log(
   '  check_session       - verifica sessão\n' +
   '  get_faltas          - pega faltas\n' +
   '  get_aulas           - pega aulas\n' +
+  '  get_disciplinas     - pega disciplinas\n' +
   '  get_notas           - pega notas\n' +
   '  quit                - sai\n'
 )
@@ -111,6 +112,15 @@ rl.on('line', (input) => {
     }
     console.log(`[CLIENT] Enviando: ${JSON.stringify(msg)}`)
     server.stdin.write(JSON.stringify(msg) + '\n')
+  } else if (cmd === 'get_disciplinas') {
+    const msg = {
+      jsonrpc: '2.0',
+      id: messageId++,
+      method: 'tools/call',
+      params: { name: 'get_disciplinas', arguments: {} },
+    }
+    console.log(`[CLIENT] Enviando: ${JSON.stringify(msg)}`)
+    server.stdin.write(JSON.stringify(msg) + '\n')
   } else if (cmd === 'get_notas') {
     const msg = {
       jsonrpc: '2.0',
@@ -121,7 +131,7 @@ rl.on('line', (input) => {
     console.log(`[CLIENT] Enviando: ${JSON.stringify(msg)}`)
     server.stdin.write(JSON.stringify(msg) + '\n')
   } else if (cmd) {
-    console.log('Comando desconhecido. Tente: authenticate, check_session, get_faltas, get_aulas, get_notas, quit')
+    console.log('Comando desconhecido. Tente: authenticate, check_session, get_faltas, get_aulas, get_disciplinas, get_notas, quit')
   }
 
   rl.prompt()

@@ -3,6 +3,7 @@ import { AuthenticateUseCase } from '../../application/AuthenticateUseCase.js'
 import { CheckSessionUseCase } from '../../application/CheckSessionUseCase.js'
 import { GetFaltasUseCase } from '../../application/GetFaltasUseCase.js'
 import { GetAulasUseCase } from '../../application/GetAulasUseCase.js'
+import { GetDisciplinasUseCase } from '../../application/GetDisciplinasUseCase.js'
 import { GetNotasUseCase } from '../../application/GetNotasUseCase.js'
 
 /**
@@ -85,6 +86,26 @@ export function registerTools(server, { sigaGateway, sessionRepository }) {
       const aulas = await useCase.execute({ disciplina })
       return {
         content: [{ type: 'text', text: JSON.stringify(aulas, null, 2) }],
+      }
+    }
+  )
+
+  // ── get_disciplinas ──────────────────────────────────────────────────────────
+  server.tool(
+    'get_disciplinas',
+    'Retorna a lista de disciplinas do aluno no SIGA. ' +
+    'Pode filtrar por nome ou sigla.',
+    {
+      disciplina: z
+        .string()
+        .optional()
+        .describe('Filtro parcial por nome/sigla da disciplina (case-insensitive)'),
+    },
+    async ({ disciplina }) => {
+      const useCase = new GetDisciplinasUseCase(sigaGateway, sessionRepository)
+      const disciplinas = await useCase.execute({ disciplina })
+      return {
+        content: [{ type: 'text', text: JSON.stringify(disciplinas, null, 2) }],
       }
     }
   )
